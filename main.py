@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from pathlib import Path
+<<<<<<< HEAD
 import hashlib, hmac, secrets, re
 
 from fastapi import FastAPI, Depends, HTTPException
@@ -8,6 +9,16 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from sqlalchemy import create_engine, String, Integer, DateTime, ForeignKey, Float, Boolean, select
+=======
+import hashlib, hmac, secrets
+
+from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from pydantic import BaseModel
+from sqlalchemy import create_engine, String, Integer, DateTime, ForeignKey, select
+>>>>>>> 2c928cea9dba27234a01f6d840b8af0831759edd
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session, relationship
 
 BASE = Path(__file__).resolve().parent
@@ -36,6 +47,7 @@ class LoginSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     cafe: Mapped[Cafe] = relationship(back_populates="sessions")
 
+<<<<<<< HEAD
 class MenuItem(Base):
     __tablename__ = "menu_items"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -107,6 +119,10 @@ class Expense(Base):
 
 Base.metadata.create_all(engine)
 app = FastAPI(title="CafeOS API", version="0.2.0", description="CafeOS Phase 2 — menu, QR ordering and kitchen")
+=======
+Base.metadata.create_all(engine)
+app = FastAPI(title="CafeOS API", version="0.1.0", description="CafeOS Phase 1 foundation")
+>>>>>>> 2c928cea9dba27234a01f6d840b8af0831759edd
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 bearer = HTTPBearer(auto_error=False)
 
@@ -115,6 +131,7 @@ class RegisterInput(BaseModel):
     owner_name: str
     email: str
     password: str
+<<<<<<< HEAD
 class LoginInput(BaseModel):
     email: str
     password: str
@@ -152,27 +169,50 @@ class ExpenseInput(BaseModel):
     category: str = "Other"
     amount: float = Field(gt=0)
 
+=======
+
+class LoginInput(BaseModel):
+    email: str
+    password: str
+>>>>>>> 2c928cea9dba27234a01f6d840b8af0831759edd
 
 def db_session():
     db = SessionLocal()
     try: yield db
     finally: db.close()
+<<<<<<< HEAD
+=======
+
+>>>>>>> 2c928cea9dba27234a01f6d840b8af0831759edd
 def hash_password(password: str, salt: bytes | None = None) -> str:
     salt = salt or secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 240_000)
     return salt.hex() + "$" + digest.hex()
+<<<<<<< HEAD
+=======
+
+>>>>>>> 2c928cea9dba27234a01f6d840b8af0831759edd
 def verify_password(password: str, stored: str) -> bool:
     try:
         salt_hex, digest_hex = stored.split("$", 1)
         return hmac.compare_digest(hash_password(password, bytes.fromhex(salt_hex)).split("$",1)[1], digest_hex)
     except Exception: return False
+<<<<<<< HEAD
 def slugify(value: str) -> str:
     slug = "-".join("".join(c.lower() if c.isalnum() else " " for c in value).split())[:120]
     return slug or "my-cafe"
+=======
+
+def slugify(value: str) -> str:
+    slug = "-".join("".join(c.lower() if c.isalnum() else " " for c in value).split())[:120]
+    return slug or "my-cafe"
+
+>>>>>>> 2c928cea9dba27234a01f6d840b8af0831759edd
 def current_cafe(credentials: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(db_session)) -> Cafe:
     if not credentials: raise HTTPException(status_code=401, detail="Please sign in")
     token_hash = hashlib.sha256(credentials.credentials.encode()).hexdigest()
     session = db.scalar(select(LoginSession).where(LoginSession.token_hash == token_hash))
+<<<<<<< HEAD
     if not session or session.expires_at < datetime.utcnow(): raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
     cafe = db.get(Cafe, session.cafe_id)
     if not cafe: raise HTTPException(status_code=401, detail="Account not found")
@@ -358,3 +398,58 @@ def analytics(cafe:Cafe=Depends(current_cafe),db:Session=Depends(db_session)):
     today_exp=sum(x.amount for x in db.scalars(select(Expense).where(Expense.cafe_id==cafe.id,Expense.created_at>=start)).all())
     month_exp=sum(x.amount for x in db.scalars(select(Expense).where(Expense.cafe_id==cafe.id,Expense.created_at>=month)).all())
     return {"today_sales":round(sum(x.total for x in today_orders),2),"today_expenses":round(today_exp,2),"today_estimated_profit":round(sum(x.total for x in today_orders)-today_exp,2),"month_sales":round(sum(x.total for x in month_orders),2),"month_expenses":round(month_exp,2),"month_estimated_profit":round(sum(x.total for x in month_orders)-month_exp,2),"today_orders":len(today_orders),"month_orders":len(month_orders)}
+=======
+    if not session or session.expires_at < datetime.utcnow():
+        raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
+    cafe = db.get(Cafe, session.cafe_id)
+    if not cafe: raise HTTPException(status_code=401, detail="Account not found")
+    return cafe
+
+def issue_session(db: Session, cafe: Cafe) -> str:
+    token = secrets.token_urlsafe(36)
+    db.add(LoginSession(token_hash=hashlib.sha256(token.encode()).hexdigest(), cafe_id=cafe.id, expires_at=datetime.utcnow()+timedelta(days=7)))
+    db.commit()
+    return token
+
+@app.get("/", response_class=HTMLResponse)
+def home(): return (BASE / "static" / "index.html").read_text()
+
+@app.post("/api/auth/register")
+def register(data: RegisterInput, db: Session = Depends(db_session)):
+    cafe_name, owner, email = data.cafe_name.strip(), data.owner_name.strip(), data.email.lower().strip()
+    if len(cafe_name) < 2 or len(owner) < 2: raise HTTPException(422, "Please enter valid names")
+    if "@" not in email or "." not in email.split("@")[-1]: raise HTTPException(422, "Please enter a valid email address")
+    if len(data.password) < 8: raise HTTPException(422, "Password must be at least 8 characters")
+    if db.scalar(select(Cafe).where(Cafe.email == email)): raise HTTPException(409, "An account with this email already exists")
+    slug_base, slug, n = slugify(cafe_name), slugify(cafe_name), 1
+    while db.scalar(select(Cafe).where(Cafe.slug == slug)):
+        n += 1; slug = f"{slug_base}-{n}"
+    cafe = Cafe(name=cafe_name, slug=slug, owner_name=owner, email=email, password_hash=hash_password(data.password))
+    db.add(cafe); db.commit(); db.refresh(cafe)
+    return {"access_token": issue_session(db, cafe), "token_type":"bearer", "cafe": {"id":cafe.id,"name":cafe.name,"slug":cafe.slug,"owner_name":cafe.owner_name,"email":cafe.email}}
+
+@app.post("/api/auth/login")
+def login(data: LoginInput, db: Session = Depends(db_session)):
+    cafe = db.scalar(select(Cafe).where(Cafe.email == data.email.lower().strip()))
+    if not cafe or not verify_password(data.password, cafe.password_hash): raise HTTPException(401, "Incorrect email or password")
+    return {"access_token":issue_session(db,cafe),"token_type":"bearer","cafe":{"id":cafe.id,"name":cafe.name,"slug":cafe.slug,"owner_name":cafe.owner_name,"email":cafe.email}}
+
+@app.get("/api/auth/me")
+def me(cafe: Cafe = Depends(current_cafe)):
+    return {"id":cafe.id,"name":cafe.name,"slug":cafe.slug,"owner_name":cafe.owner_name,"email":cafe.email,"created_at":cafe.created_at.isoformat()}
+
+@app.post("/api/auth/logout")
+def logout(credentials: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(db_session)):
+    if credentials:
+        token_hash = hashlib.sha256(credentials.credentials.encode()).hexdigest()
+        session = db.scalar(select(LoginSession).where(LoginSession.token_hash == token_hash))
+        if session: db.delete(session); db.commit()
+    return {"message":"Signed out"}
+
+@app.get("/api/health")
+def health(): return {"status":"ok","product":"CafeOS","phase":1}
+
+@app.get("/api/dashboard")
+def dashboard(cafe: Cafe = Depends(current_cafe)):
+    return {"welcome":cafe.owner_name,"cafe_name":cafe.name,"slug":cafe.slug,"phase":"Foundation","modules":{"account":"ready","tenant_isolation":"ready","menu":"phase 2","orders":"phase 2","kitchen":"phase 2","billing":"phase 2"}}
+>>>>>>> 2c928cea9dba27234a01f6d840b8af0831759edd

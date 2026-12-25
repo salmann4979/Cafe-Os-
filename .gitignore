@@ -1,7 +1,11 @@
 .venv/
 venv/
 __pycache__/
+<<<<<<< HEAD
 *.py[cod]
+=======
+*.pyc
+>>>>>>> 2c928cea9dba27234a01f6d840b8af0831759edd
 *.db
 .env
 .DS_Store

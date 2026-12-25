@@ -1,0 +1,21 @@
+INSTALLATION (Mac)
+
+1. Stop CafeOS with Control+C.
+2. Make sure you have a backup:
+   cd ~/Downloads/cafeos-phase1
+   tar -czf ~/Downloads/cafeos-phase3-before-phase4.tar.gz cafeos-phase3
+3. Extract this ZIP.
+4. Copy pos_tab.js into:
+   ~/Downloads/cafeos-phase1/cafeos-phase3/static/pos_tab.js
+5. In static/index.html, add this script immediately before the existing app.js script:
+   <script src="/static/pos_tab.js"></script>
+6. In static/app.js, add a POS tab button inside .workspace-tabs:
+   <button class="tab" data-tab="pos">POS Billing</button>
+7. In loadTab(tab), add:
+   if(tab==='pos') await posTab(root);
+8. Restart:
+   cd ~/Downloads/cafeos-phase1/cafeos-phase3
+   source ../.venv312/bin/activate
+   python -m uvicorn main:app --reload
+
+The starter currently provides the POS cart and bill preview. Checkout is intentionally disabled until the authenticated backend order/payment fields and migration are added. This avoids creating incomplete or incorrectly scoped orders.
